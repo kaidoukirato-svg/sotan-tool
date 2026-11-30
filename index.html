@@ -68,6 +68,10 @@ body.in-hero nav.tabs{transform:translateY(110%)}
 .hero.opening .hero-copy{animation:none}
 .flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:50;transition:opacity .35s ease}
 .flash.on{opacity:1}
+.quote{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(86vw,640px);text-align:center;margin:0;opacity:0;transition:opacity .5s ease .15s}
+.flash.on .quote{opacity:1}
+.quote blockquote{font-family:"Noto Sans JP",sans-serif;font-weight:700;font-size:clamp(22px,6vw,40px);line-height:1.5;color:#1f3a5f;letter-spacing:.04em}
+.quote figcaption{margin-top:14px;font-size:13px;color:#5d6f7c;letter-spacing:.12em}
 @media (prefers-reduced-motion: no-preference){
   body.entering .wrap > *{animation:enter .7s cubic-bezier(.2,.8,.2,1) both}
   body.entering .wrap > :nth-child(2){animation-delay:.05s}
@@ -250,7 +254,7 @@ dialog::backdrop{background:rgba(31,58,95,.28);backdrop-filter:blur(6px)}
   </div>
 </header>
 <div id="app"></div>
-<div class="flash" id="flash" aria-hidden="true"></div>
+<div class="flash" id="flash" aria-hidden="true"><figure class="quote"><blockquote id="qText"></blockquote><figcaption id="qWho"></figcaption></figure></div>
 <div class="wrap">
   <div class="apphead">
     <div class="logo3d" aria-hidden="true"><div class="cube"><i class="f1">総</i><i class="f2">探</i><i class="f3">部</i><i class="f4">307</i><i class="f5"></i><i class="f6"></i></div></div>
@@ -429,6 +433,7 @@ async function loadAll(){
     if (!SHEET_ID) throw new Error('no key');
     if (!(await sheetAllowed(SHEET_ID))) { try { localStorage.removeItem('sotan_k'); } catch (e) {} throw new Error('not allowed'); }
     const [members, posts, reports, events, adults, plan, links] = await Promise.all(['メンバー','投稿','月の報告','イベント','大人','予定','リンク'].map(loadSheet));
+    loadSheet('名言').then(rows => { S.quotes = rows.map(r => [txt(r,'言葉'), txt(r,'人')]).filter(q => q[0]); }).catch(() => {});
     loadSheet('設定').then(rows => rows.forEach(r => { const k = txt(r,'項目'), v = txt(r,'内容'); if (k) document.querySelectorAll(`[data-cfg="${CSS.escape(k)}"]`).forEach(el => el.textContent = v); })).catch(() => {});
     Object.assign(S, {links,members: members.filter(m => txt(m,'名前')), posts: posts.filter(p => txt(p,'内容')), reports: reports.filter(r => txt(r,'名前')), events: events.filter(e => txt(e,'タイトル')), adults: adults.filter(a => txt(a,'名前')), plan: plan.filter(p => txt(p,'内容')), ok:true});
     buildFeed();
@@ -632,6 +637,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) load
   title.setAttribute('aria-label', title.textContent);
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let opening = false;
+  // 名言：データの「名言」タブから選ぶ（読めないときはこの中から）
+  const BASE_QUOTES = [['為せば成る　為さねば成らぬ何事も', '上杉鷹山'], ['やってみなはれ。', '鳥井信治郎'], ['千里の道も一歩から', '老子'], ['Stay hungry, stay foolish.', 'スティーブ・ジョブズ']];
+  function pickQuote(){
+    const list = (typeof S !== 'undefined' && S.quotes && S.quotes.length) ? S.quotes : BASE_QUOTES;
+    return list[Math.floor(Math.random() * list.length)];
+  }
   function enterApp(){
     scrollTo({top: document.getElementById('app').offsetTop, behavior: 'auto'});
     document.body.classList.add('entering');
@@ -647,12 +658,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) load
     opening = true;
     hero.classList.add('opening');
     const flash = document.getElementById('flash');
-    window.__heroOpen(() => flash.classList.add('on'), () => {
+    const q = pickQuote();
+    document.getElementById('qText').textContent = q[0];
+    document.getElementById('qWho').textContent = q[1] ? q[1] : '';
+    window.__heroOpen(() => flash.classList.add('on'), () => setTimeout(() => {
       enterApp();
       hero.classList.remove('opening');
       requestAnimationFrame(() => flash.classList.remove('on'));
       opening = false;
-    });
+    }, 1300));
   });
   // 3Dの読み込みに失敗したら、平面の表紙に切り替える
   setTimeout(() => { if (!window.__hero3dOk) document.documentElement.classList.add('no3d'); }, 8000);
@@ -736,13 +750,40 @@ scene.add(plate);
 // 部員10人＋先生：プレートのまわりを回る玉
 const orbit = new THREE.Group(); scene.add(orbit);
 const colors = [TEAL, NAVY, CHALK, 0xffffff, TEAL, NAVY, CHALK, 0xffffff, TEAL, NAVY];
+const hex = c => '#' + c.toString(16).padStart(6, '0');
 const balls = colors.map((c, i) => {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(0.13, 40, 24), glossy(c, c === 0xffffff ? {roughness:0.15} : {}));
-  m.castShadow = true; m.userData.a = i / colors.length * Math.PI * 2; orbit.add(m); return m;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 48, 32), glossy(c, c === 0xffffff ? {roughness:0.15} : {}));
+  m.userData.a = i / colors.length * Math.PI * 2; m.userData.color = c; orbit.add(m); return m;
 });
-const teacher = new THREE.Mesh(new THREE.SphereGeometry(0.17, 48, 32), glossy(0xdff1ee, {roughness:0.12}));
-teacher.castShadow = true; teacher.userData.a = Math.PI * 0.15; teacher.userData.r = 0.78; orbit.add(teacher);
+const teacher = new THREE.Mesh(new THREE.SphereGeometry(0.24, 48, 32), glossy(0xdff1ee, {roughness:0.12}));
+teacher.userData.a = Math.PI * 0.15; teacher.userData.r = 0.74; teacher.userData.color = 0xdff1ee; orbit.add(teacher);
 const all = [...balls, teacher];
+// ボールに名前を描く：名字の1文字を大きく、名前を小さく。文字はボールの正面（いつもカメラ側）に来る
+function nameTexture(big, small, bg){
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = hex(bg); g.fillRect(0, 0, 1024, 512);
+  const dark = bg === NAVY || bg === TEAL;
+  g.fillStyle = dark ? '#ffffff' : '#1f3a5f'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '900 150px "Noto Sans JP","Hiragino Sans",sans-serif'; g.fillText(big, 256, small ? 215 : 256);
+  if (small){ g.font = '700 54px "Noto Sans JP","Hiragino Sans",sans-serif'; g.fillText(small, 256, 330); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function setName(ball, big, small){
+  ball.material.map = nameTexture(big, small, ball.userData.color);
+  ball.material.color.set(0xffffff); ball.material.needsUpdate = true; ball.visible = true;
+}
+async function applyNames(){
+  const ms = (typeof S !== 'undefined' && S.members) || []; // S はデータ側の script で作られる共有の変数
+  if (!ms.length) return false;
+  try { await document.fonts.load('900 80px "Noto Sans JP"'); } catch (e) {}
+  const name = m => String(m['名前'] || '');
+  const kids = ms.filter(m => !name(m).endsWith('先生')), teachers = ms.filter(m => name(m).endsWith('先生'));
+  balls.forEach((b, i) => { const m = kids[i]; if (!m) { b.visible = false; return; } const n = name(m); const g = (n.match(/[ぁ-んー]+$/) || [''])[0]; setName(b, n[0], g); });
+  if (teachers[0]) setName(teacher, name(teachers[0])[0], '先生');
+  return true;
+}
+(function waitNames(){ applyNames().then(ok => { if (!ok) setTimeout(waitNames, 800); }); })();
 
 // 画面サイズ
 let mobile = false, fitZ = 8.6;
@@ -812,6 +853,7 @@ function frame(now){
     const a = b.userData.a + spin, r = R * (b.userData.r || 1);
     b.position.set(Math.cos(a) * r * 1.25, Math.sin(a * 2 + t * 0.5) * 0.06 * sway, Math.sin(a) * r * 0.9);
     b.scale.setScalar(1 - o1 * 0.85);
+    b.lookAt(camera.position); // 名前の面（+Z側）をこちらに向ける
   }
   renderer.render(scene, camera);
   if (openStart){
