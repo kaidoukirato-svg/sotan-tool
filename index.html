@@ -315,8 +315,10 @@ dialog::backdrop{background:rgba(31,58,95,.28);backdrop-filter:blur(6px)}
 <script>
 // ===== 設定 =====
 // データのスプレッドシートIDは、共有リンクの「#k=…」で渡す（ページ自体には書かない）
+// 総探部のスプレッドシート以外は読まない（IDそのものは書かず、指紋だけで照合する）
+const ALLOWED_SHEETS = ['386532bb5434ca0e83f9c003271108f4dcb357d411846a7e45b8ea2ca65d886a'];
 const SHEET_ID = (() => {
-  const m = location.hash.match(/k=([\w-]{20,})/);
+  const m = location.hash.match(/^#k=([\w-]{20,})$/);
   try { if (m) localStorage.setItem('sotan_k', m[1]); return m ? m[1] : localStorage.getItem('sotan_k'); } catch (e) { return m ? m[1] : null; }
 })();
 const GID = {howto:0, posts:101, reports:102, members:103, events:104, adults:105, plan:106};
@@ -392,9 +394,20 @@ const S = {members:[], posts:[], reports:[], events:[], adults:[], plan:[], link
 let filter = '';
 let lastKeys = null;
 
+let allowedCache = null;
+async function sheetAllowed(id){
+  if (allowedCache !== null) return allowedCache;
+  try {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
+    const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    allowedCache = ALLOWED_SHEETS.includes(hex);
+  } catch (e) { allowedCache = false; }
+  return allowedCache;
+}
 async function loadAll(){
   try {
     if (!SHEET_ID) throw new Error('no key');
+    if (!(await sheetAllowed(SHEET_ID))) { try { localStorage.removeItem('sotan_k'); } catch (e) {} throw new Error('not allowed'); }
     const [members, posts, reports, events, adults, plan, links] = await Promise.all(['メンバー','投稿','月の報告','イベント','大人','予定','リンク'].map(loadSheet));
     loadSheet('設定').then(rows => rows.forEach(r => { const k = txt(r,'項目'), v = txt(r,'内容'); if (k) document.querySelectorAll(`[data-cfg="${CSS.escape(k)}"]`).forEach(el => el.textContent = v); })).catch(() => {});
     Object.assign(S, {links,members: members.filter(m => txt(m,'名前')), posts: posts.filter(p => txt(p,'内容')), reports: reports.filter(r => txt(r,'名前')), events: events.filter(e => txt(e,'タイトル')), adults: adults.filter(a => txt(a,'名前')), plan: plan.filter(p => txt(p,'内容')), ok:true});
