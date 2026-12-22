@@ -15,6 +15,21 @@
   if (anchor) { anchor.after(hint); anchor.after(wrap); } else { document.body.append(wrap, hint); }
   const btn = wrap.querySelector('#pushBtn');
 
+
+  // ホーム画面アプリはリンクの #k= が外れるため、初回だけリンク貼り付けで鍵を保存する
+  try {
+    if (!location.hash.match(/^#k=/) && !localStorage.getItem('sotan_k')) {
+      const fix = document.createElement('button');
+      fix.className = 'btn'; fix.type = 'button'; fix.textContent = '部長からのリンクを貼って開く';
+      fix.addEventListener('click', () => {
+        const v = prompt('部長から届いたリンクをそのまま貼ってください') || '';
+        const m = v.match(/#k=([\w-]{20,})/) || v.match(/^([\w-]{20,})$/);
+        if (m) { localStorage.setItem('sotan_k', m[1]); location.reload(); }
+        else alert('リンクが読み取れませんでした');
+      });
+      wrap.append(fix);
+    }
+  } catch (e) {}
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     btn.disabled = true;
     hint.textContent = isIOS && !standalone
