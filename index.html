@@ -380,6 +380,7 @@ function loadSheet(name){
 
 // ===== 小さな道具 =====
 const $ = s => document.querySelector(s);
+const safeUrl = u => /^https?:\/\//i.test(String(u ?? '').trim()) ? esc(String(u).trim()) : '#';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const txt = (o, k) => { const v = o[k]; if (v == null) return ''; if (typeof v === 'string' && v.startsWith('Date(')) return o[k + '__f'] || fmtDate(parseDate(v)); return String(o[k + '__f'] ?? v).trim(); };
 function parseDate(v){
@@ -494,7 +495,7 @@ function renderHome(){
   }).join('');
   let prev = null; try { prev = JSON.parse(localStorage.getItem('sotan_keys') || 'null'); } catch(e){}
   const prevSet = prev ? new Set(prev) : null;
-  $('#feed').innerHTML = S.feed.length ? S.feed.slice(0, 30).map(f => `<li class="${prevSet && !prevSet.has(f.key) ? 'fresh' : ''}"><span class="who">${esc(headline(f.who))}</span><span class="tag">${esc(f.kind)}</span><span class="when">${esc(ago(f.date))}</span><div class="body">${esc(f.text)}</div>${f.link ? `<a href="${esc(f.link)}" target="_blank" rel="noopener">リンクを開く</a>` : ''}</li>`).join('')
+  $('#feed').innerHTML = S.feed.length ? S.feed.slice(0, 30).map(f => `<li class="${prevSet && !prevSet.has(f.key) ? 'fresh' : ''}"><span class="who">${esc(headline(f.who))}</span><span class="tag">${esc(f.kind)}</span><span class="when">${esc(ago(f.date))}</span><div class="body">${esc(f.text)}</div>${f.link ? `<a href="${safeUrl(f.link)}" target="_blank" rel="noopener">リンクを開く</a>` : ''}</li>`).join('')
     : '<li>まだ投稿がありません。「投稿する」から最初の1行を書いてみよう。</li>';
   if (!S.firstDone){ S.firstDone = true; const n = prevSet ? S.feed.filter(f => !prevSet.has(f.key)).length : 0; if (n) toast(`前回から${n}件の更新があります`); }
   try { localStorage.setItem('sotan_keys', JSON.stringify(S.feed.map(f => f.key))); } catch(e){}
@@ -532,7 +533,7 @@ function openSpace(name){
   const d = $('#space');
   d.innerHTML = `<div class="dhead"><div class="mini">${esc(initial(name))}</div><div><h3 id="spName">${esc(name)}</h3><small>${esc([txt(m,'役割'), txt(m,'学年')].filter(Boolean).join('　'))}</small></div><button class="x" aria-label="閉じる" data-close>×</button></div>
   <div class="dbody">
-    <div class="actions">${folder ? `<a class="btn" href="${esc(folder)}" target="_blank" rel="noopener">Driveのフォルダを開く</a>` : ''}<a class="btn ghost" href="${sheetUrl(GID.members)}" target="_blank" rel="noopener">目標を書き換える</a><a class="btn ghost" href="${sheetUrl(GID.posts)}" target="_blank" rel="noopener">投稿する</a></div>
+    <div class="actions">${folder ? `<a class="btn" href="${safeUrl(folder)}" target="_blank" rel="noopener">Driveのフォルダを開く</a>` : ''}<a class="btn ghost" href="${sheetUrl(GID.members)}" target="_blank" rel="noopener">目標を書き換える</a><a class="btn ghost" href="${sheetUrl(GID.posts)}" target="_blank" rel="noopener">投稿する</a></div>
     ${txt(m,'役割') === '顧問' ? '' : `<dl class="kv">${dl('伸ばしたい力','伸ばしたい力')}${dl('理由','理由')}${dl('たとえば','たとえば')}${dl('3月までの目標（自分で書く）','3月までの目標')}${dl('次にやること（自分で書く）','次にやること')}</dl>`}
     ${evs.length ? `<h2>おすすめのイベント・講座</h2>${evs.map(e => eventCard(e, '')).join('')}` : ''}
     <h2>投稿・報告</h2>
@@ -552,7 +553,7 @@ function eventCard(e, q){
     ${due ? `<div class="meta"><span class="due ${n != null && n > 14 ? 'ok' : ''}">${esc(due)}</span></div>` : ''}
     ${txt(e,'メモ') ? `<p>${hl(txt(e,'メモ'), q)}</p>` : ''}
     ${txt(e,'おすすめの人') ? `<div class="for">おすすめ：${hl(txt(e,'おすすめの人'), q)}</div>` : ''}
-    ${url ? `<div class="actions" style="margin:8px 0 0"><a class="btn small" href="${esc(url)}" target="_blank" rel="noopener">くわしく見る</a></div>` : ''}</div>`;
+    ${url ? `<div class="actions" style="margin:8px 0 0"><a class="btn small" href="${safeUrl(url)}" target="_blank" rel="noopener">くわしく見る</a></div>` : ''}</div>`;
 }
 
 function renderSearch(){
@@ -589,7 +590,7 @@ function renderPlan(){ $('#allPlan').innerHTML = sortedPlan().map(planLi).join('
 
 function renderLinks(){
   const L = [['データ（スプレッドシート）', sheetUrl(GID.howto)], ['投稿を書く', sheetUrl(GID.posts)], ['月の報告を書く', sheetUrl(GID.reports)], ['自分の目標を書く', sheetUrl(GID.members)], ['イベントを足す', sheetUrl(GID.events)], ['大人を足す', sheetUrl(GID.adults)], ['予定を足す', sheetUrl(GID.plan)], ...S.links.map(l => [txt(l,'名前'), txt(l,'URL')]).filter(([t, u]) => t && /^https:\/\//.test(u))];
-  $('#links').innerHTML = L.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
+  $('#links').innerHTML = L.map(([t, u]) => `<a href="${safeUrl(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
   $('#postBtn').href = sheetUrl(GID.posts); $('#reportBtn').href = sheetUrl(GID.reports);
   $('#addEventBtn').href = sheetUrl(GID.events); $('#addAdultBtn').href = sheetUrl(GID.adults);
 }
